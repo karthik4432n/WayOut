@@ -1,0 +1,13 @@
+{
+  "name": "wayout",
+  "version": "1.0.0",
+  "description": "KAIROS 2027 Phase 1 prototype — detects combined L-corridor edits that trap rigid machines and finds the minimum repair width.",
+  "private": true,
+  "scripts": {
+    "test": "node tests/run-tests.js",
+    "start": "npx --yes serve ."
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

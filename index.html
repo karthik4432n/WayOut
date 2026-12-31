@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WayOut — Catch Trapped Equipment Before You Build</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23181b21'/%3E%3Cpath d='M8 6v18h18' stroke='%23eef0f4' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3Crect x='13' y='11' width='12' height='5' rx='1.5' fill='%2338bdf8' transform='rotate(-38 19 13.5)'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="top-bar">
+      <div class="brand-group">
+        <div class="brand-mark" aria-hidden="true">
+          <span></span>
+        </div>
+        <div class="brand-text">
+          <div class="title-row">
+            <h1>WayOut</h1>
+            <span class="badge-phase">KAIROS 2027 · Phase 1</span>
+          </div>
+          <p class="subtitle">Two safe corridor edits can combine to trap a machine inside. Check before you build.</p>
+        </div>
+      </div>
+      <div class="machine-chip" id="machine-chip" title="Current rigid machine footprint">
+        Machine <strong id="chip-dims">2.25 × 0.40 m</strong>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <!-- Left: 2D Top-View Blueprint Canvas + Replay Bar -->
+      <section class="stage-card" aria-label="2D top-view corridor simulation">
+        <div class="stage-header">
+          <div class="stage-legend">
+            <span class="legend-item"><i class="swatch swatch-machine"></i>Machine</span>
+            <span class="legend-item"><i class="swatch swatch-sweep"></i>Swept path</span>
+            <span class="legend-item"><i class="swatch swatch-ghost"></i>Original wall</span>
+            <span class="legend-item"><i class="swatch swatch-pinch"></i>Tightest gap</span>
+          </div>
+          <div class="stage-status" id="stage-status">Top view · 2D flat floor</div>
+        </div>
+
+        <div class="canvas-wrap" id="canvas-wrap">
+          <canvas id="scene-canvas" width="900" height="620" aria-label="Top-down view of the L-shaped corridor and rectangular machine"></canvas>
+          <div class="computing-pill" id="computing-pill" hidden>
+            <span class="spinner" aria-hidden="true"></span>
+            Checking route…
+          </div>
+        </div>
+
+        <div class="replay-bar" aria-label="Replay controls">
+          <button type="button" class="btn-play" id="btn-play" aria-label="Play or pause replay">
+            <span id="play-icon" aria-hidden="true">▶</span>
+            <span id="play-label">Play</span>
+          </button>
+          <button type="button" class="btn-icon" id="btn-restart" title="Restart from bay" aria-label="Restart replay">↺</button>
+
+          <div class="scrub-wrap">
+            <input
+              type="range"
+              id="replay-scrubber"
+              class="scrubber"
+              min="0"
+              max="1000"
+              value="0"
+              step="1"
+              aria-label="Replay progress"
+            />
+          </div>
+
+          <div class="speed-group" role="group" aria-label="Replay speed">
+            <button type="button" class="btn-speed" data-speed="0.5">0.5×</button>
+            <button type="button" class="btn-speed is-active" data-speed="1">1×</button>
+            <button type="button" class="btn-speed" data-speed="2">2×</button>
+          </div>
+
+          <div class="clearance-live">
+            <span class="live-label">Gap now</span>
+            <strong class="live-value" id="live-clearance">—</strong>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right: Revision Picker, Verdict Banner, Repair Finder -->
+      <aside class="control-rail">
+        <!-- 1. Revisions -->
+        <section class="panel" aria-label="Corridor revisions">
+          <div class="panel-head">
+            <h2>1. Pick a revision</h2>
+            <span class="panel-hint" id="rev-hint">Real path check</span>
+          </div>
+          <div class="rev-grid" role="radiogroup" aria-label="Revision presets">
+            <button type="button" class="rev-btn is-active" data-rev="original" aria-pressed="true">
+              <div class="rev-top">
+                <span class="rev-name">Original</span>
+                <span class="rev-dot" data-dot="original"></span>
+              </div>
+              <span class="rev-meta" data-meta="original">1.30 m / 1.30 m</span>
+            </button>
+            <button type="button" class="rev-btn" data-rev="editA" aria-pressed="false">
+              <div class="rev-top">
+                <span class="rev-name">Edit A</span>
+                <span class="rev-dot" data-dot="editA"></span>
+              </div>
+              <span class="rev-meta" data-meta="editA">1.00 m / 1.30 m</span>
+            </button>
+            <button type="button" class="rev-btn" data-rev="editB" aria-pressed="false">
+              <div class="rev-top">
+                <span class="rev-name">Edit B</span>
+                <span class="rev-dot" data-dot="editB"></span>
+              </div>
+              <span class="rev-meta" data-meta="editB">1.30 m / 1.00 m</span>
+            </button>
+            <button type="button" class="rev-btn rev-btn-danger" data-rev="editAB" aria-pressed="false">
+              <div class="rev-top">
+                <span class="rev-name">A + B</span>
+                <span class="rev-dot" data-dot="editAB"></span>
+              </div>
+              <span class="rev-meta" data-meta="editAB">1.00 m / 1.00 m</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- 2. Verdict Banner -->
+        <section class="verdict-banner is-pass" id="verdict-banner" aria-live="polite">
+          <div class="verdict-head">
+            <span class="verdict-icon" id="verdict-icon" aria-hidden="true">✓</span>
+            <div>
+              <div class="verdict-kicker" id="verdict-kicker">Verified verdict</div>
+              <div class="verdict-title" id="verdict-title">Can exit</div>
+            </div>
+          </div>
+          <p class="verdict-reason" id="verdict-reason">Checking corridor geometry…</p>
+          <div class="verdict-metrics">
+            <div class="metric-box">
+              <span class="metric-label" id="metric-a-label">Min path gap</span>
+              <strong class="metric-val" id="metric-a-val">—</strong>
+            </div>
+            <div class="metric-box">
+              <span class="metric-label" id="metric-b-label">Theoretical corner gap</span>
+              <strong class="metric-val" id="metric-b-val">—</strong>
+            </div>
+          </div>
+          <div class="verdict-footnote" id="verdict-footnote">—</div>
+        </section>
+
+        <!-- 3. Repair Finder -->
+        <section class="panel" aria-label="Repair finder">
+          <div class="panel-head">
+            <h2>2. Repair width</h2>
+            <div class="arm-toggle" role="group" aria-label="Which arm to widen">
+              <button type="button" class="arm-btn" data-arm="a" aria-pressed="false">Arm A</button>
+              <button type="button" class="arm-btn is-active" data-arm="b" aria-pressed="true">Arm B</button>
+            </div>
+          </div>
+
+          <div class="repair-readout">
+            <div>
+              <span class="repair-big" id="repair-cm-value">+0 cm</span>
+              <span class="repair-sub" id="repair-width-sub">Arm B = 1.00 m</span>
+            </div>
+            <button type="button" class="btn-jump" id="btn-jump-pass" title="Jump slider to verified passing repair">
+              Find min fix
+            </button>
+          </div>
+
+          <div class="slider-row">
+            <button type="button" class="btn-step" id="btn-step-minus" aria-label="Decrease repair width by 1 cm">−1</button>
+            <input
+              type="range"
+              id="repair-slider"
+              class="repair-slider"
+              min="0"
+              max="40"
+              step="1"
+              value="0"
+              aria-label="Width restored in centimeters"
+            />
+            <button type="button" class="btn-step" id="btn-step-plus" aria-label="Increase repair width by 1 cm">+1</button>
+          </div>
+
+          <div class="threshold-bar-wrap" id="threshold-bar-wrap">
+            <div class="threshold-bar" id="threshold-bar">
+              <div class="zone-fail" id="zone-fail"></div>
+              <div class="zone-gap" id="zone-gap"></div>
+              <div class="zone-pass" id="zone-pass"></div>
+              <div class="zone-marker" id="zone-marker"></div>
+            </div>
+            <div class="threshold-ticks">
+              <span>0 cm</span>
+              <span id="tick-mid">20 cm</span>
+              <span>40 cm</span>
+            </div>
+          </div>
+
+          <p class="repair-note" id="repair-note">
+            Adjust the slider to restore width to one corridor arm and re-run the real path check.
+          </p>
+        </section>
+
+        <!-- Discreet optional custom size test for judges -->
+        <details class="panel panel-details" id="custom-details">
+          <summary>Test custom machine sizes</summary>
+          <div class="custom-grid">
+            <label class="field">
+              <span>Length (m)</span>
+              <input type="number" id="input-length" min="0.4" max="4.0" step="0.05" value="2.25" />
+            </label>
+            <label class="field">
+              <span>Width (m)</span>
+              <input type="number" id="input-width" min="0.15" max="1.6" step="0.05" value="0.40" />
+            </label>
+          </div>
+          <div class="custom-actions">
+            <button type="button" class="btn-secondary" id="btn-apply-custom">Apply &amp; check</button>
+            <button type="button" class="btn-ghost" id="btn-reset-default">Reset default</button>
+          </div>
+          <p class="custom-feedback" id="custom-feedback" role="status" aria-live="polite" hidden></p>
+          <p class="custom-hint">Checks all 4 revisions &amp; recalculates the honest repair threshold.</p>
+        </details>
+      </aside>
+    </main>
+
+    <footer class="foot-note">
+      <span>Honest scope: 2D top view · flat floor · rigid rectangle · no ramps or rigging · runs 100% offline in your browser.</span>
+    </footer>
+  </div>
+
+  <script src="src/engine.js"></script>
+  <script src="src/app.js"></script>
+</body>
+</html>
